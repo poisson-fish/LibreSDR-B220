@@ -361,9 +361,20 @@ endgenerate
 
    wire [31:0] debug_tx_control;
 
+   // Convergent rounding (round-half-to-even with positive full-scale saturation)
+   // from 24-bit DUC output to 12-bit AD9361 DAC word to eliminate the -0.5 LSB
+   // two's-complement truncation DC bias while preserving 1-cycle tx latency.
+   wire        tx_fe_i_max_pos = ~tx_fe_i[23] & (&tx_fe_i[22:12]);
+   wire        tx_fe_i_inc     = tx_fe_i[11] & (tx_fe_i[12] | (|tx_fe_i[10:0])) & ~tx_fe_i_max_pos;
+   wire [11:0] tx_fe_i_rnd     = tx_fe_i[23:12] + {11'd0, tx_fe_i_inc};
+
+   wire        tx_fe_q_max_pos = ~tx_fe_q[23] & (&tx_fe_q[22:12]);
+   wire        tx_fe_q_inc     = tx_fe_q[11] & (tx_fe_q[12] | (|tx_fe_q[10:0])) & ~tx_fe_q_max_pos;
+   wire [11:0] tx_fe_q_rnd     = tx_fe_q[23:12] + {11'd0, tx_fe_q_inc};
+
    always @(posedge radio_clk) begin
-      tx[31:16] <= (run_tx) ? tx_fe_i[23:8] : tx_idle[31:16];
-      tx[15:0]  <= (run_tx) ? tx_fe_q[23:8] : tx_idle[15:0];
+      tx[31:16] <= (run_tx) ? {tx_fe_i_rnd, 4'd0} : tx_idle[31:16];
+      tx[15:0]  <= (run_tx) ? {tx_fe_q_rnd, 4'd0} : tx_idle[15:0];
    end
 
    wire [63:0] tx_tdata_i; wire tx_tlast_i, tx_tvalid_i, tx_tready_i;
