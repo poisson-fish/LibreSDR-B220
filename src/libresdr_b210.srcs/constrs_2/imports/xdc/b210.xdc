@@ -182,8 +182,28 @@ set_property CONFIG_VOLTAGE 1.8 [current_design]
 # Bitstream compression
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
 
-# Cross-domain CDC constraints (ONLY between truly asynchronous domains).
-# Note: cat_clk (BUFG) and radio_clk (BUFGCE) are synchronous descendants of CAT_DCLK_P
-# and are intentionally NOT false-pathed so MIMO RX/TX data paths receive full STA.
-set_max_delay -datapath_only -from [get_clocks CAT_DCLK_P] -to [get_clocks -of_objects [get_pins u_gen_clocks_main/inst/mmcm_adv_inst/CLKOUT1]] 8.000
-set_max_delay -datapath_only -from [get_clocks -of_objects [get_pins u_gen_clocks_main/inst/mmcm_adv_inst/CLKOUT1]] -to [get_clocks CAT_DCLK_P] 8.000
+# Scoped CDC constraints (cell/pin-level only; no blanket clock-pair exceptions).
+# Notes:
+# - cat_clk (BUFG) and radio_clk (BUFGCE) are synchronous descendants of CAT_DCLK_P
+#   and remain fully timed together so MIMO RX/TX data paths receive full STA.
+# - bus_clk (100 MHz, CLKOUT1) and ref_pll_clk (200 MHz, CLKOUT2) come from the same
+#   gen_clks MMCM and remain synchronously timed.
+# - Dual-clock FIFOs (fifo_4k_2clk / fifo_short_2clk) carry their own scoped XPM CDC
+#   (xpm_cdc_gray set_max_delay/set_bus_skew, xpm_cdc_async_rst) and LUTRAM constraints.
+
+# 1. Ettus synchronizer / reset_sync / axi_fifo_2clk reset synchronizer entry pins
+#    (matches synchronizer.v FALSE_PATH_TO_IN == 1 convention; keeps synchronous R/S
+#    pins and all subsequent synchronizer stages fully timed).
+set_false_path -to [get_pins -hierarchical -filter {NAME =~ */synchronizer_false_path/stages[0].value_reg[0][*]/D}]
+
+# 2. Async-assert / sync-deassert reset synchronizer for AD9361 cat_clk I/O
+#    (libresdr_b205_io.v: cat_rst_async[2:0] FDPE ASYNC_REG chain; PRE is driven by
+#    registered bus_clk flop cat_io_arst_r, while the D shift chain stays timed in cat_clk).
+set_false_path -to [get_pins -hierarchical -filter {NAME =~ */cat_rst_async_reg[*]/PRE}]
+
+# 3. First-stage ASYNC_REG synchronizers for asynchronous external reference & lock inputs
+#    (CLKIN_10MHz -> clk10m_sync[0] in ref_pll_clk; CAT_CTL_OUT[7:6] -> lock_state[1:0]
+#    in bus_clk; PPS_IN_EXT uses u_sync_pps_ext covered by rule 1 above, and
+#    u_b205_ref_pll/refsmp is driven synchronously in ref_pll_clk by clk10m_sync[1]/pps_ext).
+set_false_path -to [get_pins {clk10m_sync_reg[0]/D}]
+set_false_path -to [get_pins -hierarchical -filter {NAME =~ */lock_state_reg[*]/D}]

@@ -12,6 +12,7 @@
 #   - build/timing_summary.rpt    (post-route STA report)
 #   - build/utilization.rpt       (post-route resource report)
 #   - build/clock_interaction.rpt (clock domain interaction report)
+#   - build/cdc.rpt               (clock domain crossing structural report)
 #   - build/drc.rpt               (post-route DRC report)
 
 set script_dir [file dirname [file normalize [info script]]]
@@ -86,6 +87,7 @@ if { $impl_prog ne "100%" || [string match "*ERROR*" $impl_status] } {
 open_run impl_1
 report_timing_summary -delay_type min_max -report_unconstrained -check_timing_verbose -max_paths 20 -input_pins -file [file join $out_dir "timing_summary.rpt"]
 report_clock_interaction -delay_type min_max -significant_digits 3 -file [file join $out_dir "clock_interaction.rpt"]
+report_cdc -details -file [file join $out_dir "cdc.rpt"]
 report_utilization -file [file join $out_dir "utilization.rpt"]
 report_drc -file [file join $out_dir "drc.rpt"]
 

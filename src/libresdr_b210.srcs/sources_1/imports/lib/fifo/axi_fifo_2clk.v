@@ -38,13 +38,34 @@ module axi_fifo_2clk #(
   input  wire             o_tready
 );
 
+  // Derive constants based on device.
+  // First triple of values is for Intel's MAX10 FPGAs. The FIFO generator for
+  // those devices supports embedded memory only (SRL_THRESHOLD = 0).
+  // The later triple has been optimized for Xilinx 7Series FPGAs. They also
+  // work for Spartan6 but may not be optimal.
+  localparam BASE_WIDTH     = (DEVICE == "MAX10") ? 36 : 72;
+  localparam SRL_THRESHOLD  = (DEVICE == "MAX10") ?  0 :  5;
+  localparam RAM_THRESHOLD  = (DEVICE == "MAX10") ?  8 :  9;
+
   wire i_arst, o_arst;
   synchronizer #(.INITIAL_VAL(1'b1)) i_rst_sync_i (
     .clk(i_aclk), .rst(1'b0), .in(reset), .out(i_arst)
   );
-  synchronizer #(.INITIAL_VAL(1'b1)) o_rst_sync_i (
-    .clk(o_aclk), .rst(1'b0), .in(reset), .out(o_arst)
-  );
+  generate
+    if (SIZE > RAM_THRESHOLD || PIPELINE == "OUT" || PIPELINE == "INOUT") begin : gen_o_rst_sync
+      // Dedicated 1-fanout launch register in i_aclk isolates the cross-domain
+      // reset synchronizer from shared high-fanout reset trees (avoids Vivado CDC-11).
+      (* DONT_TOUCH = "TRUE" *) reg o_rst_launch_r = 1'b1;
+      always @(posedge i_aclk) begin
+        o_rst_launch_r <= i_arst;
+      end
+      synchronizer #(.INITIAL_VAL(1'b1)) o_rst_sync_i (
+        .clk(o_aclk), .rst(1'b0), .in(o_rst_launch_r), .out(o_arst)
+      );
+    end else begin : gen_no_o_rst_sync
+      assign o_arst = 1'b0;
+    end
+  endgenerate
 
   //----------------------------------------------
   // Pipeline Logic
@@ -87,15 +108,6 @@ module axi_fifo_2clk #(
   wire [WIDTH-1:0] o_ext_tdata;
   wire             o_ext_tvalid;
   wire             o_ext_tready;
-
-  // Derive constants based on device.
-  // First triple of values is for Intel's MAX10 FPGAs. The FIFO generator for
-  // those devices supports embedded memory only (SRL_THRESHOLD = 0).
-  // The later triple has been optimized for Xilinx 7Series FPGAs. They also
-  // work for Spartan6 but may not be optimal.
-  localparam BASE_WIDTH     = (DEVICE == "MAX10") ? 36 : 72;
-  localparam SRL_THRESHOLD  = (DEVICE == "MAX10") ?  0 :  5;
-  localparam RAM_THRESHOLD  = (DEVICE == "MAX10") ?  8 :  9;
 
   // How many parallel FIFOs to instantiate to fit WIDTH
   localparam NUM_FIFOS = ((WIDTH-1)/BASE_WIDTH)+1;
