@@ -139,8 +139,8 @@ module libresdr_b210 (
     ///////////////////////////////////////////////////////////////////////
     reg [15:0] clocks_ready_count;
     reg        clocks_ready;
-    always @(posedge bus_clk or posedge reset_global or negedge locked) begin
-        if (reset_global | !locked) begin
+    always @(posedge bus_clk or negedge locked) begin
+        if (!locked) begin
             clocks_ready_count <= 16'b0;
             clocks_ready       <= 1'b0;
         end else if (!clocks_ready) begin

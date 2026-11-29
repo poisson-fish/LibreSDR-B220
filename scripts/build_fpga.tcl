@@ -49,7 +49,7 @@ if { [llength $active_ips] > 0 } {
         upgrade_ip $locked_ips
     }
     foreach ip $active_ips {
-        generate_target {synthesis implementation} $ip
+        generate_target synthesis $ip
     }
 }
 

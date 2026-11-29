@@ -175,6 +175,10 @@ set_property -dict {PACKAGE_PIN G22 IOSTANDARD LVCMOS33} [get_ports tx_enable2]
 set_property -dict {PACKAGE_PIN W22 IOSTANDARD LVCMOS18} [get_ports scl]
 set_property -dict {PACKAGE_PIN W21 IOSTANDARD LVCMOS18} [get_ports sda]
 
+# Configuration bank 0 voltage (schematics/miniRev0.pdf p.12: VCCO_0=+1.8V, CFGBVS_0=GND)
+set_property CFGBVS GND [current_design]
+set_property CONFIG_VOLTAGE 1.8 [current_design]
+
 # Bitstream compression
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
 

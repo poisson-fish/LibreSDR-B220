@@ -105,14 +105,6 @@
           <Attr Name="UsedIn" Val="simulation" />
         </FileInfo>
       </File>
-      <File Path="$PSRCDIR/sources_1/new/DNA_capture.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
       <File Path="$PSRCDIR/sources_1/imports/lib/dsp/acc.v">
         <FileInfo>
           <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/lib/dsp/acc.v" />
@@ -180,56 +172,6 @@
         <FileInfo>
           <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/lib/dsp/add_then_mac.v" />
           <Attr Name="ImportTime" Val="1715861208" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_core/timescale.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_core/timescale.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_core/aes_cipher_top.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_core/aes_cipher_top.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_core/aes_key_expand_128.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_core/aes_key_expand_128.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_core/aes_rcon.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_core/aes_rcon.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_core/aes_sbox.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_core/aes_sbox.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
           <Attr Name="UsedIn" Val="synthesis" />
           <Attr Name="UsedIn" Val="implementation" />
           <Attr Name="UsedIn" Val="simulation" />
@@ -559,24 +501,6 @@
           <Attr Name="UsedIn" Val="simulation" />
         </FileInfo>
       </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/Verilog_i2c_eeprom/eeprom.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/Verilog_i2c_eeprom/eeprom.v" />
-          <Attr Name="ImportTime" Val="1719758997" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/new/encpy.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
       <File Path="$PSRCDIR/sources_1/imports/lib/gpif2/fifo64_to_gpif2.v">
         <FileInfo>
           <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/lib/gpif2/fifo64_to_gpif2.v" />
@@ -680,26 +604,6 @@
         <FileInfo>
           <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/lib/ngc/hbdec2.v" />
           <Attr Name="ImportTime" Val="1715861208" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/Verilog_i2c_eeprom/iic.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/Verilog_i2c_eeprom/iic.v" />
-          <Attr Name="ImportTime" Val="1719758997" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/Verilog_i2c_eeprom/iic_control.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/Verilog_i2c_eeprom/iic_control.v" />
-          <Attr Name="ImportTime" Val="1719758997" />
           <Attr Name="UsedIn" Val="synthesis" />
           <Attr Name="UsedIn" Val="implementation" />
           <Attr Name="UsedIn" Val="simulation" />
@@ -1011,31 +915,11 @@
           <Attr Name="UsedIn" Val="simulation" />
         </FileInfo>
       </File>
-      <File Path="$PSRCDIR/sources_1/imports/lib/esdr_b210/top/e310_io.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/libresdr_b210/top/e310_io.v" />
-          <Attr Name="ImportTime" Val="1715909945" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
       <File Path="$PSRCDIR/sources_1/imports/lib/control/ad5662_auto_spi.v">
         <FileInfo>
           <Attr Name="AutoDisabled" Val="1" />
           <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/lib/control/ad5662_auto_spi.v" />
           <Attr Name="ImportTime" Val="1715861208" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/lib/esdr_b210/top/ppsloop.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/libresdr_b210/top/ppsloop.v" />
-          <Attr Name="ImportTime" Val="1715957273" />
           <Attr Name="UsedIn" Val="synthesis" />
           <Attr Name="UsedIn" Val="implementation" />
           <Attr Name="UsedIn" Val="simulation" />
@@ -1061,106 +945,6 @@
           <Attr Name="UsedIn" Val="simulation" />
         </FileInfo>
       </File>
-      <File Path="$PSRCDIR/sources_1/imports/lib/esdr_b210/top/DA_shiver.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/libresdr_b210/top/DA_shiver.v" />
-          <Attr Name="ImportTime" Val="1667581809" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/Verilog_i2c_eeprom/smg_clkdiv.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/Verilog_i2c_eeprom/smg_clkdiv.v" />
-          <Attr Name="ImportTime" Val="1719758997" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/Verilog_i2c_eeprom/smg_display.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/Verilog_i2c_eeprom/smg_display.v" />
-          <Attr Name="ImportTime" Val="1719758997" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/Verilog_i2c_eeprom/smg_demo.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/Verilog_i2c_eeprom/smg_demo.v" />
-          <Attr Name="ImportTime" Val="1719758997" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_inv_test.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_inv_test.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_core/aes_inv_sbox.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_core/aes_inv_sbox.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_test.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_test.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/HDL/AES-FPGA/aes_core/aes_inv_cipher_top.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/AES-FPGA/aes_core/aes_inv_cipher_top.v" />
-          <Attr Name="ImportTime" Val="1719758982" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/24xx04_Verilog_Model/24AA04.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/24xx04_Verilog_Model/24AA04.v" />
-          <Attr Name="ImportTime" Val="1233736664" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sources_1/imports/24xx04_Verilog_Model/24FC04.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/24xx04_Verilog_Model/24FC04.v" />
-          <Attr Name="ImportTime" Val="1554805892" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
       <File Path="$PPRDIR/archive_project_summary.txt" />
       <Config>
         <Option Name="DesignMode" Val="RTL" />
@@ -1171,27 +955,11 @@
     </FileSet>
     <FileSet Name="sim_1" Type="SimulationSrcs" RelSrcDir="$PSRCDIR/sim_1" RelGenDir="$PGENDIR/sim_1">
       <Filter Type="Srcs" />
-      <File Path="$PSRCDIR/sim_1/new/ency_tb.v">
-        <FileInfo>
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <File Path="$PSRCDIR/sim_1/imports/24xx04_Verilog_Model/24FC04.v">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/HDL/24xx04_Verilog_Model/24FC04.v" />
-          <Attr Name="ImportTime" Val="1554805892" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
       <Config>
         <Option Name="DesignMode" Val="RTL" />
-        <Option Name="TopModule" Val="ency_tb" />
+        <Option Name="TopModule" Val="libresdr_b210" />
         <Option Name="TopLib" Val="xil_defaultlib" />
+        <Option Name="TopAutoSet" Val="TRUE" />
         <Option Name="TransportPathDelay" Val="0" />
         <Option Name="TransportIntDelay" Val="0" />
         <Option Name="SelectedSimModel" Val="rtl" />
@@ -1274,23 +1042,6 @@
         <Verilog_Define Name="TARGET_B210" Val="1" />
       </Config>
     </FileSet>
-    <FileSet Name="vio_0" Type="BlockSrcs" RelSrcDir="$PSRCDIR/vio_0" RelGenDir="$PGENDIR/vio_0">
-      <File Path="$PSRCDIR/sources_1/ip/vio_0/vio_0.xci">
-        <FileInfo>
-          <Attr Name="AutoDisabled" Val="1" />
-          <Attr Name="ImportPath" Val="$PPRDIR/../../../../workspace/SDR/usrp/myusrp/b210/libresdr_b210/ip/vio_0/vio_0.xci" />
-          <Attr Name="ImportTime" Val="1718424006" />
-          <Attr Name="UsedIn" Val="synthesis" />
-          <Attr Name="UsedIn" Val="implementation" />
-          <Attr Name="UsedIn" Val="simulation" />
-        </FileInfo>
-      </File>
-      <Config>
-        <Option Name="TopModule" Val="vio_0" />
-        <Option Name="UseBlackboxStub" Val="1" />
-        <Verilog_Define Name="TARGET_B210" Val="1" />
-      </Config>
-    </FileSet>
   </FileSets>
   <Simulators>
     <Simulator Name="XSim">
@@ -1347,18 +1098,6 @@
     <Run Id="fifo_4k_2clk_synth_1" Type="Ft3:Synth" SrcSet="fifo_4k_2clk" Part="xc7a200tfbg484-2" ConstrsSet="fifo_4k_2clk" Description="Vivado Synthesis Defaults" AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" Dir="$PRUNDIR/fifo_4k_2clk_synth_1" IncludeInArchive="true" IsChild="false" AutoIncrementalDir="$PSRCDIR/utils_1/imports/fifo_4k_2clk_synth_1" AutoRQSDir="$PSRCDIR/utils_1/imports/fifo_4k_2clk_synth_1" ParallelReportGen="true">
       <Strategy Version="1" Minor="2">
         <StratHandle Name="Vivado Synthesis Defaults" Flow="Vivado Synthesis 2025" />
-        <Step Id="synth_design" />
-      </Strategy>
-      <GeneratedRun Dir="$PRUNDIR" File="gen_run.xml" />
-      <ReportStrategy Name="Vivado Synthesis Default Reports" Flow="Vivado Synthesis 2025" />
-      <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1" />
-      <RQSFiles />
-    </Run>
-    <Run Id="vio_0_synth_1" Type="Ft3:Synth" SrcSet="vio_0" Part="xc7a200tfbg484-2" ConstrsSet="vio_0" Description="Vivado Synthesis Defaults" AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" Dir="$PRUNDIR/vio_0_synth_1" IncludeInArchive="true" IsChild="false" AutoIncrementalDir="$PSRCDIR/utils_1/imports/vio_0_synth_1" AutoRQSDir="$PSRCDIR/utils_1/imports/vio_0_synth_1" ParallelReportGen="true">
-      <Strategy Version="1" Minor="2">
-        <StratHandle Name="Vivado Synthesis Defaults" Flow="Vivado Synthesis 2025">
-          <Desc>Vivado Synthesis Defaults</Desc>
-        </StratHandle>
         <Step Id="synth_design" />
       </Strategy>
       <GeneratedRun Dir="$PRUNDIR" File="gen_run.xml" />
@@ -1423,25 +1162,6 @@
     <Run Id="fifo_4k_2clk_impl_1" Type="Ft2:EntireDesign" Part="xc7a200tfbg484-2" ConstrsSet="fifo_4k_2clk" Description="Default settings for Implementation." AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" SynthRun="fifo_4k_2clk_synth_1" IncludeInArchive="false" IsChild="false" GenFullBitstream="true" AutoIncrementalDir="$PSRCDIR/utils_1/imports/fifo_4k_2clk_impl_1" AutoRQSDir="$PSRCDIR/utils_1/imports/fifo_4k_2clk_impl_1" ParallelReportGen="true">
       <Strategy Version="1" Minor="2">
         <StratHandle Name="Vivado Implementation Defaults" Flow="Vivado Implementation 2025" />
-        <Step Id="init_design" />
-        <Step Id="opt_design" />
-        <Step Id="power_opt_design" />
-        <Step Id="place_design" />
-        <Step Id="post_place_power_opt_design" />
-        <Step Id="phys_opt_design" />
-        <Step Id="route_design" />
-        <Step Id="post_route_phys_opt_design" />
-        <Step Id="write_bitstream" />
-      </Strategy>
-      <ReportStrategy Name="Vivado Implementation Default Reports" Flow="Vivado Implementation 2025" />
-      <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1" />
-      <RQSFiles />
-    </Run>
-    <Run Id="vio_0_impl_1" Type="Ft2:EntireDesign" Part="xc7a200tfbg484-2" ConstrsSet="vio_0" Description="Default settings for Implementation." AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" SynthRun="vio_0_synth_1" IncludeInArchive="false" IsChild="false" GenFullBitstream="true" AutoIncrementalDir="$PSRCDIR/utils_1/imports/vio_0_impl_1" AutoRQSDir="$PSRCDIR/utils_1/imports/vio_0_impl_1" ParallelReportGen="true">
-      <Strategy Version="1" Minor="2">
-        <StratHandle Name="Vivado Implementation Defaults" Flow="Vivado Implementation 2025">
-          <Desc>Default settings for Implementation.</Desc>
-        </StratHandle>
         <Step Id="init_design" />
         <Step Id="opt_design" />
         <Step Id="power_opt_design" />

@@ -86,8 +86,8 @@ module b200_core
     localparam COMPAT_MAJOR      = 16'h0010;
     localparam COMPAT_MINOR      = 16'h0000;
 
-    reg [1:0] lock_state;
-    reg [1:0] lock_state_r;
+    (* ASYNC_REG = "TRUE" *) reg [1:0] lock_state;
+    (* ASYNC_REG = "TRUE" *) reg [1:0] lock_state_r;
 
     always @(posedge bus_clk)
       if (bus_rst)
@@ -351,7 +351,7 @@ module b200_core
     assign radio_st = 8'h1;
 
     //assign undriven outputs
-    assign fe1_gpio_out = 32'b0; //Always assumed to be outputs
+    assign fe1_gpio_out = 8'b0; //Always assumed to be outputs
     assign tx1 = 32'b0;
 
     //unused control signals -- leave in loopback
@@ -395,7 +395,10 @@ module b200_core
    wire   wb_ack_o;
 
    always @(posedge bus_clk)
-     wb_stb <= debug_stb ? 1 : ((wb_ack_o) ? 0 : wb_stb);
+     if (bus_rst)
+       wb_stb <= 1'b0;
+     else
+       wb_stb <= debug_stb ? 1'b1 : (wb_ack_o ? 1'b0 : wb_stb);
 
    simple_uart debug_uart
    (
