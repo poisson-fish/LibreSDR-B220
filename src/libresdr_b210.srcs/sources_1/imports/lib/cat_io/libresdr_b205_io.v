@@ -13,6 +13,10 @@
 //   BUFR-to-BUFG skew and enabling full Vivado STA with no false-path hack.
 // - MIMO RX double-buffers CH1 and commits (RX0, RX1) atomically on the same
 //   cat_clk edge, eliminating the 50/50 1-sample inter-channel phase skew.
+// - In MIMO mode, radio_clk_ce phase-locks to falling edges of rx_frame_r
+//   (when RX0/RX1 commit) so radio_clk always rises 1 full cat_clk cycle later
+//   (deterministic Phase A), while toggling freely at /2 if rx_frame is static
+//   so radio_clk can never stall during AD9361 ALERT/SPI configuration.
 // - MIMO TX captures radio_clk samples 1 full cat_clk cycle after each
 //   radio_clk rising edge (deterministic phase lock to radio_clk_ce).
 // - SISO TX selects radio 0 vs. radio 1 using hardware TX-active strobes
@@ -26,7 +30,6 @@ module libresdr_b205_io (
   input tx1_active,
   // Baseband sample interface
   output radio_clk,
-  output radio_rst,
   output reg [11:0] rx_i0,
   output reg [11:0] rx_q0,
   output reg [11:0] rx_i1,
@@ -57,20 +60,33 @@ module libresdr_b205_io (
     .O (cat_clk)
   );
 
-  BUFGCE bufgce_radio_clk (
+  BUFGCE #(
+    .SIM_DEVICE("7SERIES")
+  ) bufgce_radio_clk (
     .I  (rx_clk),
     .CE (radio_clk_ce),
     .O  (radio_clk)
   );
 
-  // Synchronize asynchronous reset into cat_clk and radio_clk domains
-  wire cat_rst;
-  synchronizer #(.STAGES(3), .INITIAL_VAL(1'b1)) synchronizer_cat_rst (
-    .clk(cat_clk), .rst(areset), .in(1'b0), .out(cat_rst)
-  );
+  // Async-assert, sync-deassert capture of areset into cat_clk.
+  // Asserts asynchronously so a UHD codec_arst pulse (during which AD9361
+  // stops CAT_DCLK_P) still latches reset and holds cat_rst_async[2] HIGH
+  // for 3 cat_clk cycles once CAT_DCLK_P resumes.
+  (* ASYNC_REG = "TRUE" *) reg [2:0] cat_rst_async = 3'b111;
+  always @(posedge cat_clk or posedge areset) begin
+    if (areset)
+      cat_rst_async <= 3'b111;
+    else
+      cat_rst_async <= {cat_rst_async[1:0], 1'b0};
+  end
 
-  synchronizer #(.STAGES(3), .INITIAL_VAL(1'b1)) synchronizer_radio_rst (
-    .clk(radio_clk), .rst(areset), .in(1'b0), .out(radio_rst)
+  // Re-synchronize cat_rst_async[2] into cat_clk so both assertion and
+  // deassertion of cat_rst are synchronous to posedge cat_clk (preventing
+  // metastability on radio_clk_ce / BUFGCE if areset asserts while
+  // CAT_DCLK_P is still toggling).
+  wire cat_rst;
+  synchronizer #(.STAGES(2), .INITIAL_VAL(1'b1)) synchronizer_cat_rst (
+    .clk(cat_clk), .rst(1'b0), .in(cat_rst_async[2]), .out(cat_rst)
   );
 
   // Synchronize MIMO control into the always-running cat_clk domain
@@ -78,17 +94,6 @@ module libresdr_b205_io (
   synchronizer synchronizer_mimo (
     .clk(cat_clk), .rst(cat_rst), .in(mimo), .out(mimo_sync)
   );
-
-  // Generate glitch-free /2 clock enable in MIMO mode; always enabled in SISO/reset
-  always @(posedge cat_clk) begin
-    if (cat_rst) begin
-      radio_clk_ce <= 1'b1;
-    end else if (mimo_sync) begin
-      radio_clk_ce <= ~radio_clk_ce;
-    end else begin
-      radio_clk_ce <= 1'b1;
-    end
-  end
 
   /****************************************************************************
   ** RX Capture Interface
@@ -112,11 +117,34 @@ module libresdr_b205_io (
 
   // Pipeline IDDR outputs into cat_clk domain
   reg [11:0] rx_i_r, rx_q_r;
-  reg        rx_frame_r;
+  reg        rx_frame_r    = 1'b0;
+  reg        rx_frame_prev = 1'b0;
   always @(posedge cat_clk) begin
-    rx_i_r     <= rx_i;
-    rx_q_r     <= rx_q;
-    rx_frame_r <= rx_frame_rising;
+    rx_i_r        <= rx_i;
+    rx_q_r        <= rx_q;
+    rx_frame_r    <= rx_frame_rising;
+    rx_frame_prev <= rx_frame_r;
+  end
+
+  // Generate glitch-free /2 clock enable in MIMO mode; always enabled in SISO/reset.
+  // Phase-lock to genuine falling transitions of rx_frame_r (the exact cat_clk edge
+  // on which rx_i0/rx_q0/rx_i1/rx_q1 commit) so radio_clk_ce becomes 1 AFTER that
+  // edge and radio_clk rises one full cat_clk cycle later (Phase A):
+  //   - Already in Phase A (radio_clk_ce == 0): identical to ~radio_clk_ce.
+  //   - Misaligned Phase B (radio_clk_ce == 1): holds 1 once to slip cleanly into Phase A.
+  //   - Static rx_frame (0 or 1, e.g. AD9361 in ALERT): toggles freely at /2 (stall-safe).
+  always @(posedge cat_clk) begin
+    if (cat_rst) begin
+      radio_clk_ce <= 1'b1;
+    end else if (mimo_sync) begin
+      if (rx_frame_prev && !rx_frame_r) begin
+        radio_clk_ce <= 1'b1;
+      end else begin
+        radio_clk_ce <= ~radio_clk_ce;
+      end
+    end else begin
+      radio_clk_ce <= 1'b1;
+    end
   end
 
   // Double-buffer CH1 in MIMO mode so RX0 and RX1 commit coherently on the same edge

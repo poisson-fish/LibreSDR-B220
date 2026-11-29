@@ -294,12 +294,24 @@ module libresdr_b210 (
     ///////////////////////////////////////////////////////////////////////
     // AD936x I/O
     ///////////////////////////////////////////////////////////////////////
+    // Registered reset source for libresdr_b205_io: re-initializes cat_clk
+    // I/O state on both global reset/MMCM unlock and UHD codec_arst pulses
+    // (even when CAT_DCLK_P stops during AD9361 hardware reset), driven by a
+    // single FDPE flop to avoid combinational LUT glitches on PRE [LUTAR-1].
+    reg cat_io_arst_r = 1'b1;
+    always @(posedge bus_clk or negedge locked) begin
+        if (!locked)
+            cat_io_arst_r <= 1'b1;
+        else
+            cat_io_arst_r <= bus_rst | codec_arst;
+    end
+
     wire [31:0] rx_data0, rx_data1;
     wire [31:0] tx_data0, tx_data1;
     wire [7:0]  radio0_gpio, radio1_gpio;
 
     libresdr_b205_io u_libresdr_b210_io (
-        .areset      (reset_global),
+        .areset      (cat_io_arst_r),
         .mimo        (mimo),
         .tx0_active  (radio0_gpio[7]),
         .tx1_active  (radio1_gpio[7]),
@@ -318,7 +330,6 @@ module libresdr_b210 (
         .tx_q0       (tx_data0[15:4]),
         .tx_i1       (tx_data1[31:20]),
         .tx_q1       (tx_data1[15:4]),
-        .radio_rst   (),
         .rx_stb      (),
         .tx_stb      ()
     );
