@@ -47,9 +47,9 @@ module libresdr_b210 (
         // Always-on 40 MHz VCTCXO clock:
         input  wire             CLK_40MHz_FPGA  ,
 
-        // External 1 PPS and 10 MHz reference inputs:
-        input  wire             PPS_IN_EXT      ,
-        input  wire             CLKIN_10MHz     ,
+        // External 1 PPS and 10 MHz reference inputs (shared MMCX jack RF1):
+        input  wire             PPS_IN_EXT      , // Active-low via inverting Schmitt U4 (SN74AHC1G14DBVR)
+        input  wire             CLKIN_10MHz     , // AC-coupled via U5 (SN74AHC1G14DBVR)
         output wire             REF_CLK_REQ     ,
 
         // Status LEDs (active-low):
@@ -201,18 +201,26 @@ module libresdr_b210 (
         end
     end
 
-    // Discipline VCTCXO from raw synchronized 10 MHz when present, else external 1 PPS
-    wire ext_ref = clk10m_present ? clk10m_sync[1] : PPS_IN_EXT;
+    // U4 (SN74AHC1G14DBVR) on shared external reference jack RF1 is an inverting
+    // Schmitt trigger (Y = ~A): idle 0 V -> PPS_IN_EXT = 1; active 1 PPS pulse -> 0.
+    // Synchronize raw PPS_IN_EXT into ref_pll_clk first (INITIAL_VAL = 1 matches idle
+    // U4 output so reset release creates no spurious rising edge and no combinational
+    // logic sits ahead of the first ASYNC_REG flop), then invert to recover active-high
+    // external PPS.
+    wire pps_in_ext_sync;
+    synchronizer #(.WIDTH(1), .STAGES(2), .INITIAL_VAL(1'b1)) u_sync_pps_ext (
+        .clk (ref_pll_clk),
+        .rst (ref_pll_rst),
+        .in  (PPS_IN_EXT),
+        .out (pps_in_ext_sync)
+    );
+    wire pps_ext = ~pps_in_ext_sync;
 
-    // Honor UHD's pps_select (SR_CORE_SYNC[1:0]) independently of 10 MHz presence so
-    // dual-SDR setups with BOTH external 10 MHz and external 1 PPS work simultaneously:
-    //   2'b00 = gpsdo    (fallback to PPS_IN_EXT on B220 Mini)
-    //   2'b01 = external (direct PPS_IN_EXT)
-    //   2'b10 = internal (100 MHz bus_clk pps_fpga_int)
-    //   2'b11 = none     (gated to 0 inside b200_core)
-    wire pps_ref_mux = (pps_select == 2'b10) ? pps_fpga_int :
-                       (pps_select == 2'b11) ? 1'b0         :
-                                               PPS_IN_EXT;
+    // Discipline VCTCXO from synchronized 10 MHz when present, else external 1 PPS.
+    // Stock UHD B210 sets ref_sel = 0 for both "internal" and "external" clock
+    // sources, so keep REF_CLK_REQ = 1 and let clk10m_present + b205_ref_pll's
+    // +/-50 ppm validator detect/reject external references automatically.
+    wire ext_ref = clk10m_present ? clk10m_sync[1] : pps_ext;
 
     assign REF_CLK_REQ = 1'b1;
 
@@ -228,6 +236,44 @@ module libresdr_b210 (
         .mosi    (CLK_40M_DAC_DIN),
         .sync_n  (CLK_40M_DAC_nSYNC)
     );
+
+    // Transfer 200 MHz ref_pll_clk PPS signals synchronously into 100 MHz bus_clk
+    // (same gen_clks MMCM, Clean/Timed 5 ns relationship). Because RF1 is a single
+    // shared MMCX jack feeding both U4 (PPS_IN_EXT) and U5 (CLKIN_10MHz), a >=2.8 Vpp
+    // 10 MHz clock also toggles U4 at 10 MHz: route b205_ref_pll's clean 10 MHz-
+    // disciplined 1 Hz lpps whenever validated 10 MHz occupies RF1 (is10meg == 1),
+    // and blank raw pps_ext while clk10m_present is validating so 10 MHz never floods
+    // timekeeper_legacy or PPS_LED_inv.
+    reg pps_ext_rf1_bus;
+    always @(posedge bus_clk) begin
+        if (bus_rst)
+            pps_ext_rf1_bus <= 1'b0;
+        else if (is10meg)
+            pps_ext_rf1_bus <= lpps;
+        else if (clk10m_present)
+            pps_ext_rf1_bus <= 1'b0;
+        else
+            pps_ext_rf1_bus <= pps_ext;
+    end
+
+    // Honor UHD's pps_select (SR_CORE_SYNC[1:0]) in bus_clk and register once
+    // for glitch-free distribution to b200_core and LED2 Green (PPS_LED_inv):
+    //   2'b00 = gpsdo    (RF1: 10 MHz-disciplined lpps if is10meg, else pps_ext)
+    //   2'b01 = external (RF1: 10 MHz-disciplined lpps if is10meg, else pps_ext)
+    //   2'b10 = internal (100 MHz bus_clk pps_fpga_int)
+    //   2'b11 = none     (0)
+    reg pps_selected_r;
+    always @(posedge bus_clk) begin
+        if (bus_rst) begin
+            pps_selected_r <= 1'b0;
+        end else begin
+            case (pps_select)
+                2'b10:   pps_selected_r <= pps_fpga_int;
+                2'b11:   pps_selected_r <= 1'b0;
+                default: pps_selected_r <= pps_ext_rf1_bus;
+            endcase
+        end
+    end
 
     ///////////////////////////////////////////////////////////////////////
     // Misc Control Registers (bus_clk domain)
@@ -372,7 +418,7 @@ module libresdr_b210 (
         .fp_gpio_in(fp_gpio_in), .fp_gpio_out(fp_gpio_out), .fp_gpio_ddr(fp_gpio_ddr),
         .rxd(1'b1), .txd(),
 
-        .pps_ref(pps_ref_mux),
+        .pps_ref(pps_selected_r),
         .pps_fpga_int(pps_fpga_int),
         .pps_select(pps_select),
 
@@ -449,7 +495,7 @@ module libresdr_b210 (
     ///////////////////////////////////////////////////////////////////////
     // Status & RF Port LEDs (all active-low on board)
     ///////////////////////////////////////////////////////////////////////
-    assign PPS_LED_inv           = ~pps_ref_mux;      // LED2 Green (W10): active PPS pulse
+    assign PPS_LED_inv           = ~pps_selected_r;   // LED2 Green (W10): active PPS pulse (OFF when idle)
     assign REF_LOCKED_inv        = ~ext_ref_locked;   // LED1 Blue  (AB17, EXTCLK-LOCK): external ref lock
     assign REF_IS_10M_detect_inv = ~is10meg;          // LED2 Red   (W11): validated 10 MHz ref present
     assign LED_USER_B            = ~ext_ref_locked;   // LED2 Blue  (V10, USER_LED_B): external ref lock
