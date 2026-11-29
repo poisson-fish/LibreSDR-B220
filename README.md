@@ -2,7 +2,7 @@
 
 Patched Xilinx Vivado FPGA gateware for the **LibreSDR B220 Mini** (`XC7A200T-2FBG484` + `AD9361`, UHD B210-compatible), maintained as a continued fork of [`bkerler/LibreSDR_UHD_B220_Mini_FPGA`](https://github.com/bkerler/LibreSDR_UHD_B220_Mini_FPGA).
 
-> **Bitstream status:** All RTL, constraint, and Vivado project fixes are committed in `src/`. The prebuilt `usrp_b210_fpga.bin` in this repository remains the upstream baseline until a fresh release bitstream is compiled with Vivado 2025.1 and uploaded.
+> **Bitstream status:** The prebuilt `usrp_b210_fpga.bin` in this repository (and in GitHub Releases) is compiled from the current `src/` tree with Vivado 2025.1 (`WNS +0.372 ns`, `WHS +0.028 ns`, 0 failing endpoints, 0 `TIMING-18`).
 
 ## What This Fixes
 
