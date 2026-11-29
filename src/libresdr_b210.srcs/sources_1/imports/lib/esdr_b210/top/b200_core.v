@@ -43,6 +43,7 @@ module b200_core
 
     input [31:0]  rx0, input [31:0] rx1,
     output [31:0] tx0, output [31:0] tx1,
+    output        tx0_active, output tx1_active,
     output [7:0] fe0_gpio_out, output [7:0] fe1_gpio_out,
     input [9:0] fp_gpio_in, output [9:0] fp_gpio_out, output [9:0] fp_gpio_ddr,
     input 	  pps_ref,
@@ -324,7 +325,7 @@ module b200_core
       .DEVICE("7SERIES")
    ) radio_0 (
       .radio_clk(radio_clk), .radio_rst(radio_rst),
-      .rx(rx0), .tx(tx0), .pps(pps_radio_r), .time_sync(time_sync_r),
+      .rx(rx0), .tx(tx0), .tx_active(tx0_active), .pps(pps_radio_r), .time_sync(time_sync_r),
       .fe_gpio_in(32'h00000000), .fe_gpio_out(fe0_gpio_out32), .fe_gpio_ddr(/* Always assumed to be outputs */),
       .fp_gpio_in(fp_gpio_in), .fp_gpio_out(fp_gpio_out), .fp_gpio_ddr(fp_gpio_ddr),
       .bus_clk(bus_clk), .bus_rst(bus_rst),
@@ -356,7 +357,7 @@ module b200_core
       .DEVICE("7SERIES")
    ) radio_1 (
       .radio_clk(radio_clk), .radio_rst(radio_rst),
-      .rx(rx1), .tx(tx1), .pps(pps_radio_r), .time_sync(time_sync_r),
+      .rx(rx1), .tx(tx1), .tx_active(tx1_active), .pps(pps_radio_r), .time_sync(time_sync_r),
       .fe_gpio_in(32'h00000000), .fe_gpio_out(fe1_gpio_out32), .fe_gpio_ddr(/* Always assumed to be outputs */),
       .fp_gpio_in(32'h00000000), .fp_gpio_out(), .fp_gpio_ddr(),
       .bus_clk(bus_clk), .bus_rst(bus_rst),
@@ -372,6 +373,7 @@ module b200_core
     //assign undriven outputs
     assign fe1_gpio_out = 8'b0; //Always assumed to be outputs
     assign tx1 = 32'b0;
+    assign tx1_active = 1'b0;
 
     //unused control signals -- leave in loopback
     assign r1_resp_tdata = r1_ctrl_tdata;

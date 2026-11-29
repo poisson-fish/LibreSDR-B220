@@ -308,13 +308,14 @@ module libresdr_b210 (
 
     wire [31:0] rx_data0, rx_data1;
     wire [31:0] tx_data0, tx_data1;
+    wire        tx0_active, tx1_active;
     wire [7:0]  radio0_gpio, radio1_gpio;
 
     libresdr_b205_io u_libresdr_b210_io (
         .areset      (cat_io_arst_r),
         .mimo        (mimo),
-        .tx0_active  (radio0_gpio[7]),
-        .tx1_active  (radio1_gpio[7]),
+        .tx0_active  (tx0_active),
+        .tx1_active  (tx1_active),
         .rx_clk      (CAT_DCLK_P),
         .rx_frame    (CAT_RX_FR_P),
         .rx_data     (CAT_P0_D),
@@ -425,6 +426,7 @@ module libresdr_b210 (
         .radio_clk(radio_clk), .radio_rst(radio_rst),
         .rx0(rx_data0), .rx1(rx_data1),
         .tx0(tx_data0), .tx1(tx_data1),
+        .tx0_active(tx0_active), .tx1_active(tx1_active),
         .fe0_gpio_out(radio0_gpio), .fe1_gpio_out(radio1_gpio),
         .fp_gpio_in(fp_gpio_in), .fp_gpio_out(fp_gpio_out), .fp_gpio_ddr(fp_gpio_ddr),
         .rxd(1'b1), .txd(),

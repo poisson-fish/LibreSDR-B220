@@ -22,6 +22,7 @@ module radio_legacy
   )
   (input radio_clk, input radio_rst,
    input [31:0] rx, output reg [31:0] tx,
+   output reg tx_active,
    input [31:0] fe_gpio_in, output [31:0] fe_gpio_out, output [31:0] fe_gpio_ddr,
    input [9:0] fp_gpio_in, output [9:0] fp_gpio_out, output [9:0] fp_gpio_ddr,
    input pps, input time_sync,
@@ -375,6 +376,15 @@ endgenerate
    always @(posedge radio_clk) begin
       tx[31:16] <= (run_tx) ? {tx_fe_i_rnd, 4'd0} : tx_idle[31:16];
       tx[15:0]  <= (run_tx) ? {tx_fe_q_rnd, 4'd0} : tx_idle[15:0];
+   end
+
+   // Cycle-exact TX active strobe aligned with the registered tx output above
+   // (matches tx's 1-cycle latency from run_tx; avoids gpio_atr's 3-cycle lag).
+   always @(posedge radio_clk) begin
+      if (radio_rst)
+         tx_active <= 1'b0;
+      else
+         tx_active <= run_tx;
    end
 
    wire [63:0] tx_tdata_i; wire tx_tlast_i, tx_tvalid_i, tx_tready_i;

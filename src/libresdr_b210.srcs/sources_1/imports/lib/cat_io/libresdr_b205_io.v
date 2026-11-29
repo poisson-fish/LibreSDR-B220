@@ -19,8 +19,10 @@
 //   so radio_clk can never stall during AD9361 ALERT/SPI configuration.
 // - MIMO TX captures radio_clk samples 1 full cat_clk cycle after each
 //   radio_clk rising edge (deterministic phase lock to radio_clk_ce).
-// - SISO TX selects radio 0 vs. radio 1 using hardware TX-active strobes
-//   (tx0_active / tx1_active) rather than testing {tx_i0, tx_q0} != 0.
+// - SISO TX selects radio 0 vs. radio 1 using cycle-exact hardware TX-active
+//   strobes (tx0_active / tx1_active), falling back to non-zero idle data
+//   ({tx_i1, tx_q1} != 0) when both radios are idle so SR_CODEC_IDLE works on
+//   either radio without dropping zero samples during active bursts.
 //
 
 module libresdr_b205_io (
@@ -238,6 +240,11 @@ module libresdr_b205_io (
         tx_i <= tx_i0;
         tx_q <= tx_q0;
       end else if (tx1_active) begin
+        tx_i <= tx_i1;
+        tx_q <= tx_q1;
+      end else if ({tx_i1, tx_q1} != 24'd0) begin
+        // Both radios idle (e.g. SR_CODEC_IDLE / codec_loopback_self_test):
+        // propagate non-zero idle words from radio_1 (default B210 Port 1).
         tx_i <= tx_i1;
         tx_q <= tx_q1;
       end else begin
