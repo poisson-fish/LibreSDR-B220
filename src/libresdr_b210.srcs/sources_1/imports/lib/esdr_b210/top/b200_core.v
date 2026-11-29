@@ -100,16 +100,35 @@ module b200_core
      * PPS Timing stuff
      ******************************************************************/
 
-    // Generate an internal PPS signal
+    // Generate an internal PPS signal (registered output in bus_clk)
     wire int_pps;
-    pps_generator #(.CLK_FREQ(100000000)) pps_gen
+    pps_generator #(.CLK_FREQ(100000000), .PIPELINE("OUT")) pps_gen
     (.clk(bus_clk), .reset(1'b0), .pps(int_pps));
     assign pps_fpga_int = int_pps;
-    // Flop PPS signals into radio clock domain
-    reg [1:0] 	 gpsdo_pps_del, ext_pps_del, int_pps_del;
 
-    // PPS mux
-    wire pps =   (pps_select == 2'b11)? 1'b0 : pps_ref;
+    // Register PPS gating in bus_clk so no combinational logic sits ahead of
+    // the clock-domain synchronizer, then synchronize once into radio_clk and
+    // distribute a single radio_clk flop output (pps_radio_r) to both radio_0
+    // and radio_1 so set_time_next_pps() aligns identically across MIMO.
+    reg pps_bus_r;
+    always @(posedge bus_clk) begin
+        if (bus_rst)
+            pps_bus_r <= 1'b0;
+        else
+            pps_bus_r <= (pps_select == 2'b11) ? 1'b0 : pps_ref;
+    end
+
+    wire pps_radio_sync;
+    synchronizer #(.WIDTH(1), .STAGES(2), .INITIAL_VAL(1'b0)) pps_synchronizer
+    (.clk(radio_clk), .rst(radio_rst), .in(pps_bus_r), .out(pps_radio_sync));
+
+    reg pps_radio_r;
+    always @(posedge radio_clk) begin
+        if (radio_rst)
+            pps_radio_r <= 1'b0;
+        else
+            pps_radio_r <= pps_radio_sync;
+    end
 
     /*******************************************************************
      * Response mux Routing logic
@@ -305,7 +324,7 @@ module b200_core
       .DEVICE("7SERIES")
    ) radio_0 (
       .radio_clk(radio_clk), .radio_rst(radio_rst),
-      .rx(rx0), .tx(tx0), .pps(pps), .time_sync(time_sync_r),
+      .rx(rx0), .tx(tx0), .pps(pps_radio_r), .time_sync(time_sync_r),
       .fe_gpio_in(32'h00000000), .fe_gpio_out(fe0_gpio_out32), .fe_gpio_ddr(/* Always assumed to be outputs */),
       .fp_gpio_in(fp_gpio_in), .fp_gpio_out(fp_gpio_out), .fp_gpio_ddr(fp_gpio_ddr),
       .bus_clk(bus_clk), .bus_rst(bus_rst),
@@ -337,7 +356,7 @@ module b200_core
       .DEVICE("7SERIES")
    ) radio_1 (
       .radio_clk(radio_clk), .radio_rst(radio_rst),
-      .rx(rx1), .tx(tx1), .pps(pps), .time_sync(time_sync_r),
+      .rx(rx1), .tx(tx1), .pps(pps_radio_r), .time_sync(time_sync_r),
       .fe_gpio_in(32'h00000000), .fe_gpio_out(fe1_gpio_out32), .fe_gpio_ddr(/* Always assumed to be outputs */),
       .fp_gpio_in(32'h00000000), .fp_gpio_out(), .fp_gpio_ddr(),
       .bus_clk(bus_clk), .bus_rst(bus_rst),
