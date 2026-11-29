@@ -87,9 +87,16 @@ module simple_spi_core
     setting_reg #(.my_addr(BASE+2),.width(32)) data_sr(
         .clk(clock),.rst(reset),.strobe(set_stb),.addr(set_addr),.in(set_data),
         .out(mosi_data),.changed(trigger_spi));
-    //hijack ad9361 control signal to force TXxA RXxA    
-    wire [31:0] mosi_data_hijack;
-    assign mosi_data_hijack = (mosi_data[8+8+:10]==10'h004)?((mosi_data&32'hff_ff_00_ff)|32'h00_00_03_00):mosi_data;
+    // Hijack AD9361 single-byte SPI writes to REG_INPUT_SELECT (0x004) on slave 0
+    // to force TXxA / RXxA_BALANCED (0x03), since LibreSDR B220 Mini populates
+    // wideband baluns only on the A ports (B/C ports are unconnected).
+    wire is_ad9361_reg004_wr = slave_select[0] &&
+                               mosi_data[31] &&
+                               (mosi_data[30:28] == 3'b000) &&
+                               (mosi_data[25:16] == 10'h004);
+    wire [31:0] mosi_data_hijack = is_ad9361_reg004_wr
+                                 ? ((mosi_data & 32'hff_ff_00_ff) | 32'h00_00_03_00)
+                                 : mosi_data;
 
     localparam WAIT_TRIG = 0;
     localparam PRE_IDLE = 1;

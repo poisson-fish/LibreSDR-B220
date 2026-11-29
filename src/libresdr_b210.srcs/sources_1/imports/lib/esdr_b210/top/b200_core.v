@@ -206,7 +206,7 @@ module b200_core
       .ready(spi_ready), .readback(rb_data),
       .debug());
 
-    setting_reg #(.my_addr(SR_CORE_MISC), .awidth(8), .width(32), .at_reset(8'h0)) sr_misc
+    setting_reg #(.my_addr(SR_CORE_MISC), .awidth(8), .width(32), .at_reset(32'h0)) sr_misc
      (.clk(bus_clk), .rst(bus_rst), .strobe(set_stb), .addr(set_addr), .in(set_data),
       .out(misc_outs), .changed());
 
@@ -364,7 +364,7 @@ module b200_core
     assign r1_rx_tdata = r1_tx_tdata;
     assign r1_rx_tlast = r1_tx_tlast;
     assign r1_rx_tvalid = r1_tx_tvalid;
-    assign r1_tx_tready = r1_tx_tready;
+    assign r1_tx_tready = r1_rx_tready;
 
 `endif // !`ifdef TARGET_B210
 

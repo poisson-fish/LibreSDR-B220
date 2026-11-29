@@ -4,102 +4,115 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //
-// The AD5662 DAC serial interface uses 24-bit transfers to encode 16-bits
-// of actual data, two bits for power-down mode, and six pad bits. This
-// module stores a copy of the last-programmed value, and will generate a
-// serial stream if ever the input word (dat) changes. It will ignore
-// changes to (dat) while it is busy with a serial update.
+// Serial SPI controller for TI DAC5311/DAC6311/DAC7311/DAC8311 VCTCXO DACs.
+// Uses a 16-bit frame: {PD1=0, PD0=0, D[13:0]} shifted MSB-first on the
+// falling edge of SCLK while SYNC# is low.
 //
-module DACx311_auto_spi
+// LibreSDR B220 Mini uses an 8-bit DAC5311IDCKR (DB13:DB6 = dat[15:8]).
+// This module writes once after reset and thereafter only when the active
+// DAC code bits change, keeping the SPI lines silent near the 40 MHz VCTCXO.
+//
+module DACx311_auto_spi #(
+  parameter DAC_BITS = 8
+)
 (
   input clk,
+  input reset,
   input [15:0] dat,
   output reg sclk,
   output reg mosi,
   output reg sync_n
 );
-  // initialize ldat to 0, thus forcing
-  // a reload on init.
-  reg [15:0] ldat = 16'h7ff;
-  //wire upd = (dat != ldat); // new data present, need to update hw
-  
-   
+  localparam [15:0] DAC_MASK = ((16'hFFFF << (16 - DAC_BITS)) & 16'hFFFF);
 
-  reg [16-1:0] shft=16'b0;
-  wire [16-1:0] nxt_shft;
+  // Transfer states
+  localparam [4:0] READY = 5'd0;  // Idle, waiting for initial write or data change
+  localparam [4:0] DCAPT = 5'd1;  // Capture new data and load shift register
+  localparam [4:0] SYNCL = 5'd2;  // Assert SYNC# low and present MSB (PD1)
+  localparam [4:0] SYNCH = 5'd18; // After 16th falling SCLK edge, deassert SYNC# high
 
-  // clock cycle counter to throttle generated spi cycles
-  // allowing one spi clock cycle every 16 cycles of clk, with clk at 200 MHz
-  // gives a spi clock rate of 12 MHz. This can be made more sophisticated
-  // or parameterized, if more flexibility in clk is needed, of course.
-  reg [3:0] ccnt=4'b0;
-  wire [3:0] nxt_ccnt = ccnt + 1'b1;
-  wire half = ccnt==4'b1000;
-  wire full = ccnt==4'b1111;
-  reg sena, hena;
-  wire cena;
-  always @(posedge clk) if (cena) ccnt <= nxt_ccnt;
-  always @(posedge clk) sena <= full; // state updates and rising sclk
-  always @(posedge clk) hena <= half; // for falling sclk
+  reg        init_done = 1'b0;
+  reg [15:0] ldat      = 16'h0000;
+  reg [15:0] shft      = 16'h0000;
+  reg [4:0]  scnt      = READY;
 
-  // transfer state counter
-  reg [4:0] scnt = 5'b0;
-  reg [4:0] nxt_scnt;
+  // Divide 200 MHz clk by 16 -> 12.5 MHz SCLK (DAC5311 max is 50 MHz).
+  reg [3:0]  ccnt      = 4'd0;
+  reg        sena      = 1'b0;
+  reg        hena      = 1'b0;
+
+  wire data_changed = ((dat & DAC_MASK) != (ldat & DAC_MASK));
+  wire upd          = (~init_done | data_changed) & (scnt == READY);
+  wire cena         = upd | (scnt != READY);
+  wire sclk_go      = (scnt > SYNCL);
+
   always @(posedge clk) begin
-    if (sena) begin
-      scnt <= nxt_scnt;
-      shft <= nxt_shft;
-      mosi <= shft[15];
+    if (reset) begin
+      ccnt <= 4'd0;
+      sena <= 1'b0;
+      hena <= 1'b0;
+    end else if (cena) begin
+      ccnt <= ccnt + 4'd1;
+      sena <= (ccnt == 4'd15);
+      hena <= (ccnt == 4'd8);
+    end else begin
+      ccnt <= 4'd0;
+      sena <= 1'b0;
+      hena <= 1'b0;
     end
   end
-  
-   
 
-
-  // 32 possible states - more than enough to shift-out 24 bits and manage
-  // the sync_n line
-
-  // particular scnt values of interest
-  localparam READY=5'b00000; // waiting for new data
-  localparam DCAPT=5'b00001; // new data transfers into ldat
-  localparam SYNCL=5'b00010; // assert sync_n low
-  localparam SYNCH=5'b10011; // return sync_n high
-
-   wire upd = 1'b1&(scnt==READY);
-    
-  assign cena = upd | scnt != READY;
-
-  always @(scnt or upd)
-  begin
-    case (scnt)
-    READY:
-      nxt_scnt = upd ? DCAPT : READY;
-    SYNCH:
-      nxt_scnt = READY;
-    default:
-      nxt_scnt = scnt + 1'b1;
-    endcase
-  end
-
-  // note: defining the power-down mode bits to 00 for "normal operation"
-  assign nxt_shft = (scnt == SYNCL) ? { 2'b00,ldat[15-:14] } : { shft[16-1-1:0], 1'b0 };
-
-  // Update ldat when dat has changed, but only if READY.
-  // Changes to dat arriving faster than can be kept up with here are ignored
-  // until the cycle-in-progress is completed.
-  wire ldat_ena = sena & (scnt == DCAPT);
   always @(posedge clk) begin
-    if (ldat_ena) ldat <= dat;
+    if (reset) begin
+      init_done <= 1'b0;
+      ldat      <= 16'h0000;
+      shft      <= 16'h0000;
+      scnt      <= READY;
+      mosi      <= 1'b0;
+      sync_n    <= 1'b1;
+    end else if (sena) begin
+      case (scnt)
+        READY: begin
+          sync_n <= 1'b1;
+          if (upd)
+            scnt <= DCAPT;
+        end
+        DCAPT: begin
+          ldat      <= dat;
+          init_done <= 1'b1;
+          // Normal operation: PD1=0, PD0=0 followed by top 14 bits of dat
+          shft      <= {2'b00, dat[15:2]};
+          sync_n    <= 1'b1;
+          scnt      <= SYNCL;
+        end
+        SYNCL: begin
+          sync_n <= 1'b0;
+          mosi   <= shft[15];
+          shft   <= {shft[14:0], 1'b0};
+          scnt   <= 5'd3;
+        end
+        SYNCH: begin
+          sync_n <= 1'b1;
+          scnt   <= READY;
+        end
+        default: begin
+          sync_n <= 1'b0;
+          mosi   <= shft[15];
+          shft   <= {shft[14:0], 1'b0};
+          scnt   <= scnt + 5'd1;
+        end
+      endcase
+    end
   end
 
-  // keep the sync_n line low when idle to minimize power consumption
-  // it gets brought high just before beginning each transaction
-  wire nxt_sync_n = (scnt==SYNCL) | (scnt==SYNCH);
-  always @(posedge clk) if (sena) sync_n <= nxt_sync_n;
-
-  reg sclk_go;
-  always @(posedge clk) sclk_go <= (scnt > SYNCL);
-  wire nxt_sclk = ~sclk_go ? 1'b1 : ~sclk;
-  always @(posedge clk) if (sena | hena) sclk <= nxt_sclk;
+  always @(posedge clk) begin
+    if (reset) begin
+      sclk <= 1'b1;
+    end else if (sena && (scnt == SYNCH)) begin
+      sclk <= 1'b1;
+    end else if (sena | hena) begin
+      sclk <= sclk_go ? ~sclk : 1'b1;
+    end
+  end
 
 endmodule
