@@ -110,6 +110,7 @@ module libresdr_b210 #(
     // Clocks (declared before instantiation for strict `default_nettype none compliance)
     wire int_40mhz;
     wire gpif_clk;
+    wire gpif_ifclk;
     wire bus_clk;
     wire ref_pll_clk;
     wire radio_clk;
@@ -122,6 +123,7 @@ module libresdr_b210 #(
         .clk_out1_40_int      (int_40mhz),
         .clk_out2_100_bus     (gpif_clk),
         .clk_out3_200_ref_pll (ref_pll_clk),
+        .clk_out4_100_ifclk   (gpif_ifclk),
         .reset                (reset_global),
         .locked               (locked),
         .clk_in1_40           (CLK_40MHz_FPGA)
@@ -367,10 +369,15 @@ module libresdr_b210 #(
         .clk(radio_clk), .rst(radio_rst), .in(swap_atr_n), .out(swap_atr_n_r)
     );
 
-    reg [7:0] fe0_gpio, fe1_gpio;
-    always @(posedge radio_clk) begin // Registers in the IOB
-        fe0_gpio <= swap_atr_n_r ? radio1_gpio : radio0_gpio;
-        fe1_gpio <= swap_atr_n_r ? radio0_gpio : radio1_gpio;
+    // Pack frontend RF switch & RF port LED registers directly in OLOGIC IOBs.
+    // Pre-invert bits [2:0] ahead of the flops so the active-low RF port LEDs
+    // connect directly from OLOGIC Q to OBUF with no post-register inverter LUT
+    // (initialized with bits [2:0] = 3'b111 so LEDs power up OFF).
+    (* IOB = "TRUE" *) reg [6:0] fe0_gpio = 7'b000_0111;
+    (* IOB = "TRUE" *) reg [6:0] fe1_gpio = 7'b000_0111;
+    always @(posedge radio_clk) begin
+        fe0_gpio <= (swap_atr_n_r ? radio1_gpio[6:0] : radio0_gpio[6:0]) ^ 7'b000_0111;
+        fe1_gpio <= (swap_atr_n_r ? radio0_gpio[6:0] : radio1_gpio[6:0]) ^ 7'b000_0111;
     end
 
     // Register swap_atr_n-muxed PA arm signals in radio_clk before crossing
@@ -430,14 +437,10 @@ module libresdr_b210 #(
         end
     end
 
-    wire LED_RX1, LED_RX2;
-    wire LED_TXRX1_RX, LED_TXRX1_TX;
-    wire LED_TXRX2_RX, LED_TXRX2_TX;
-
     assign tx_enable1 = tx_enable1_r;
     assign tx_enable2 = tx_enable2_r;
-    assign {SFDX1_RX, SFDX1_TX, SRX1_RX, SRX1_TX, LED_RX1, LED_TXRX1_RX, LED_TXRX1_TX} = fe0_gpio[6:0];
-    assign {SFDX2_RX, SFDX2_TX, SRX2_RX, SRX2_TX, LED_RX2, LED_TXRX2_RX, LED_TXRX2_TX} = fe1_gpio[6:0];
+    assign {SFDX1_RX, SFDX1_TX, SRX1_RX, SRX1_TX, LED_RX1_inv, LED_TXRX1_RX_inv, LED_TXRX1_TX_inv} = fe0_gpio;
+    assign {SFDX2_RX, SFDX2_TX, SRX2_RX, SRX2_TX, LED_RX2_inv, LED_TXRX2_RX_inv, LED_TXRX2_TX_inv} = fe1_gpio;
 
     // AD936x static control pins (SPI-controlled ENSM/AGC mode, matching Ettus B210)
     assign CAT_CTL_IN = 4'b0001;
@@ -528,13 +531,15 @@ module libresdr_b210 #(
         .debug()
     );
 
+    // Forward phase-deskewed 100 MHz IFCLK (gen_clks CLKOUT4, 288.0 deg = -2.000 ns)
+    // to the FX3 PCLK pin, centering XC7A200T-2 ODDR+OBUF insertion delay across PVT.
     ODDR #(
         .DDR_CLK_EDGE("OPPOSITE_EDGE"),
         .INIT(1'b0),
         .SRTYPE("SYNC")
     ) ODDR_inst (
         .Q  (IFCLK),
-        .C  (gpif_clk),
+        .C  (gpif_ifclk),
         .CE (1'b1),
         .D1 (1'b1),
         .D2 (1'b0),
@@ -549,13 +554,6 @@ module libresdr_b210 #(
     assign REF_LOCKED_inv        = ~ext_ref_locked;   // LED1 Blue  (AB17, EXTCLK-LOCK): external ref lock
     assign REF_IS_10M_detect_inv = ~is10meg;          // LED2 Red   (W11): validated 10 MHz ref present
     assign LED_USER_B            = ~ext_ref_locked;   // LED2 Blue  (V10, USER_LED_B): external ref lock
-
-    assign LED_RX1_inv           = ~LED_RX1;
-    assign LED_RX2_inv           = ~LED_RX2;
-    assign LED_TXRX1_RX_inv      = ~LED_TXRX1_RX;
-    assign LED_TXRX1_TX_inv      = ~LED_TXRX1_TX;
-    assign LED_TXRX2_RX_inv      = ~LED_TXRX2_RX;
-    assign LED_TXRX2_TX_inv      = ~LED_TXRX2_TX;
 
     assign LED_RX1_R             = 1'b1;
     assign LED_RX1_B             = 1'b1;

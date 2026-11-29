@@ -252,14 +252,24 @@ module b205_ref_pll #(
     // Rounded proportional step magnitudes clamped to [1, 255] DAC codes:
     //   Coarse (10 Hz, 0.05 ppm/tick):  K = 1/4  LSB/tick (monotonic for <= +/-20 ppm VCTCXO)
     //   Fine   (1 Hz,  0.005 ppm/tick): K = 1/32 LSB/tick (monotonic for <= +/-15 ppm VCTCXO)
-    wire signed [28:0] coarse_mag_w    = (abs_eval_err + 29'sd2) >>> 2;
-    wire signed [28:0] fine_mag_w      = (abs_eval_err + 29'sd16) >>> 5;
-    wire signed [9:0]  coarse_step_mag = (coarse_mag_w <= 29'sd1)   ? 10'sd1   :
-                                         (coarse_mag_w >= 29'sd255) ? 10'sd255 :
-                                                                      coarse_mag_w[9:0];
-    wire signed [9:0]  fine_step_mag   = (fine_mag_w   <= 29'sd1)   ? 10'sd1   :
-                                         (fine_mag_w   >= 29'sd255) ? 10'sd255 :
-                                                                      fine_mag_w[9:0];
+    // Equivalent to ((abs_eval_err + 2) >>> 2) and ((abs_eval_err + 16) >>> 5)
+    // clamped to [1, 255], factored into an 8-bit rounded slice plus bit-level
+    // saturation detect so 200 MHz timing closes with wide margin.
+    wire        coarse_sat      = (|abs_eval_err[27:10]) ||
+                                  ((&abs_eval_err[9:3]) && (abs_eval_err[2] | abs_eval_err[1]));
+    wire [7:0]  coarse_rnd      = abs_eval_err[9:2] + {7'd0, abs_eval_err[1]};
+    wire signed [9:0] coarse_step_mag = abs_eval_err[28]        ? 10'sd1   :
+                                        coarse_sat              ? 10'sd255 :
+                                        (coarse_rnd <= 8'd1)    ? 10'sd1   :
+                                                                  {2'b00, coarse_rnd};
+
+    wire        fine_sat        = (|abs_eval_err[27:13]) ||
+                                  ((&abs_eval_err[12:6]) && (abs_eval_err[5] | abs_eval_err[4]));
+    wire [7:0]  fine_rnd        = abs_eval_err[12:5] + {7'd0, abs_eval_err[4]};
+    wire signed [9:0] fine_step_mag   = abs_eval_err[28]        ? 10'sd1   :
+                                        fine_sat                ? 10'sd255 :
+                                        (fine_rnd <= 8'd1)      ? 10'sd1   :
+                                                                  {2'b00, fine_rnd};
 
     wire signed [10:0] dac_code_s = {3'b000, dac_code};
     wire signed [10:0] dac_step_s = {dac_step[9], dac_step};

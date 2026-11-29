@@ -31,12 +31,12 @@ module gpif2_slave_fifo32
     input gpif_enb,
     inout [31:0] gpif_d,
     input [3:0] gpif_ctl,
-    output reg sloe,
-    output reg slrd,
-    output reg slwr,
+    (* IOB = "TRUE" *) output reg sloe,
+    (* IOB = "TRUE" *) output reg slrd,
+    (* IOB = "TRUE" *) output reg slwr,
     output slcs,
-    output reg pktend,
-    output reg [1:0] fifoadr,
+    (* IOB = "TRUE" *) output reg pktend,
+    (* IOB = "TRUE" *) output reg [1:0] fifoadr,
     // FIFO interfaces
     input fifo_clk,
     input fifo_rst,
@@ -64,7 +64,9 @@ module gpif2_slave_fifo32
     // These are double registered not for meta stability protection, but to make timing closure easier
     // since the first register is locked in the I/O pad.
     //
-    reg fx3_ready, fx3_ready1, fx3_wmark, fx3_wmark1;
+    (* IOB = "TRUE" *) reg fx3_ready;
+    (* IOB = "TRUE" *) reg fx3_wmark;
+    reg fx3_ready1, fx3_wmark1;
     always @(posedge gpif_clk) fx3_ready <= gpif_ctl[0];
     always @(posedge gpif_clk) fx3_wmark <= gpif_ctl[1];
     always @(posedge gpif_clk) fx3_ready1 <= fx3_ready;
@@ -73,15 +75,35 @@ module gpif2_slave_fifo32
     //
     // GPIF input and output data lines, tristate
     //
-    reg [31:0] gpif_data_in, gpif_data_out;
+    // Pack input (ILOGIC IFF), output (OLOGIC OUTFF), and per-bit active-high
+    // tristate (OLOGIC TFF, 1 = Hi-Z, 0 = drive) registers into IOBs.
+    // The 32 per-bit tristate FDREs share gpif_clk and synchronous reset
+    // gpif_rst with gpif_data_out so Vivado packs both OUTFF and TFF into
+    // every OLOGICE2 without AVAL-250 reset mismatch or fabric Q feedback.
+    (* IOB = "TRUE" *) reg [31:0] gpif_data_in;
+    (* IOB = "TRUE" *) reg [31:0] gpif_data_out;
+    wire [31:0] gpif_d_t;
+    wire        gpif_d_t_next;
 
     always @(posedge gpif_clk)
       if (~slrd2)
 	// Update data register only when something useful is read.
 	// Hold values until we know if they are end of packets for single beat reads.
-    gpif_data_in <= gpif_d;
+        gpif_data_in <= gpif_d;
 
-    assign gpif_d = sloe ? gpif_data_out[31:0] : 32'bz;
+    genvar gpif_bit;
+    generate
+      for (gpif_bit = 0; gpif_bit < 32; gpif_bit = gpif_bit + 1) begin : gen_gpif_d_iob
+        (* IOB = "TRUE", KEEP = "TRUE" *) FDRE #(.INIT(1'b0)) u_gpif_d_t_ff (
+          .C  (gpif_clk),
+          .CE (1'b1),
+          .R  (gpif_rst),
+          .D  (gpif_d_t_next),
+          .Q  (gpif_d_t[gpif_bit])
+        );
+        assign gpif_d[gpif_bit] = gpif_d_t[gpif_bit] ? 1'bz : gpif_data_out[gpif_bit];
+      end
+    endgenerate
 
    // ////////////////////////////////////////////////////////////////////
    // GPIF bus master state machine
@@ -112,6 +134,13 @@ module gpif2_slave_fifo32
     // Track size of a wriet burst to look for FX3 corner cases related to 2^n sized bursts.
     reg [15:0] transfer_size;
 
+    // Internal fabric shadows of IOB-packed slrd, fifoadr, and tristate outputs.
+    // DONT_TOUCH stays on the fabric shadows (never on the IOB flops) so Vivado
+    // keeps the pad registers fanout=1 into OLOGIC with zero Q->D self-feedback.
+    (* DONT_TOUCH = "TRUE" *) reg       slrd_int;
+    (* DONT_TOUCH = "TRUE" *) reg [1:0] fifoadr_int;
+    (* DONT_TOUCH = "TRUE" *) reg       gpif_d_t_int;
+
     // Read strobe pipeline.
     reg slrd1, slrd2, slrd3, slrd4, slrd5;
 
@@ -123,7 +152,7 @@ module gpif2_slave_fifo32
         slrd4 <= 1'b1;
         slrd5 <= 1'b1;
      end else begin
-        slrd1 <= slrd;
+        slrd1 <= slrd_int;
         slrd2 <= slrd1;
         slrd3 <= slrd2;
         slrd4 <= slrd3;
@@ -155,12 +184,10 @@ module gpif2_slave_fifo32
     if(gpif_rst) begin
         state <= STATE_IDLE;
         sloe <= 1;
-        slrd <= 1;
         slwr <= 1;
         pktend <= 1;
         gpif_data_out <= 32'b0;
         idle_cycles <= 3'h0;
-        fifoadr <= 0;
         first_read <= 1'b0;
         last_addr <= 2'b0;
         rx_eop <= 1'b0;
@@ -176,11 +203,9 @@ module gpif2_slave_fifo32
       //
         STATE_IDLE: begin
           sloe <= 1;
-          slrd <= 1;
           slwr <= 1;
           pktend <= 1;
           gpif_data_out <= 32'b0;
-          fifoadr <= next_addr;
           state <= STATE_WAIT;
           idle_cycles <= 3'h0;
        	  rx_eop <= 1'b0;
@@ -203,9 +228,6 @@ module gpif2_slave_fifo32
        // ....move onto next thread.
           else begin
             idle_cycles <= 3'b0;
-            //fifoadr <= fifoadr + 2'b1;
-            fifoadr <= next_addr;
-
           end
         end
 
@@ -217,13 +239,11 @@ module gpif2_slave_fifo32
         // write_ready_go are mutually exclusive by design.
           if (fx3_ready1 && fx3_wmark1 && read_ready_go) begin
             state <= STATE_READ;
-            slrd <= 0;
             rx_eop <= 1'b0;
             first_read <= 1'b1; // Set unconditional read flag to kick off transaction
             sloe <= 0; // FX3 drives the data bus.
           end else if (fx3_ready1 && ~fx3_wmark1 && read_ready_go) begin
             state <= STATE_READ_SINGLE;
-            slrd <= 0;
             sloe <= 0; // FX3 drives the data bus.
           end else if (fx3_ready1 && write_ready_go && wr_fifo_eop && (transfer_size[7:0] == 0)) begin // remember that write_ready_go shows 1 cycle old status.
             // If an exact multiple of the native USB packet size (1K USB3, 512B USB2) has been transfered
@@ -257,7 +277,7 @@ module gpif2_slave_fifo32
           end
 
             idle_cycles <= 3'h0;
-            last_addr <= fifoadr;
+            last_addr <= fifoadr_int;
         end // case: STATE_THINK
 
       // Got here because READY flag asserted but watermark deaaserted...QED there's less than the watermarks
@@ -268,20 +288,18 @@ module gpif2_slave_fifo32
       //
       STATE_READ_SINGLE: begin
         if (idle_cycles == 0) begin
-    	// Deassert read strobe after reading single 32bit word
-          slrd <= 1'b1;
+          // Deassert read strobe after reading single 32bit word
           idle_cycles <= idle_cycles + 1;
-	      end else if (idle_cycles == 5) begin
-		// READY1 flag now reflect effects of last read.
-        if (!fx3_ready1) begin
-           state <= STATE_IDLE;
-           sloe <= 1'b1;
-        end else begin
-        // Initiate another READ beat.
-           state <= STATE_READ_SINGLE;
-           slrd <= 1'b0;
-        end
-        idle_cycles <= 0;
+        end else if (idle_cycles == 5) begin
+          // READY1 flag now reflect effects of last read.
+          if (!fx3_ready1) begin
+            state <= STATE_IDLE;
+            sloe <= 1'b1;
+          end else begin
+            // Initiate another READ beat.
+            state <= STATE_READ_SINGLE;
+          end
+          idle_cycles <= 0;
         end else begin
           // All other idle_cycles counts.
           idle_cycles <= idle_cycles + 1;
@@ -298,10 +316,7 @@ module gpif2_slave_fifo32
 
         if (~fx3_wmark1 | fifo_nearly_full) begin
           // Either end of packet or local FIFO full is imminent, start shutting down this read burst.
-          slrd <= 1'b1;  // Active low - Take read strobe inactive
           state <= STATE_READ_FLUSH;
-        end else begin
-           slrd <= 1'b0; // Active low - Keep read strobe active.
         end
 
         if (~fx3_wmark1)
@@ -315,7 +330,6 @@ module gpif2_slave_fifo32
 
       // SLRD has been deasserted but data continues to flow from FX3 into FPGA until pipeline empties.
       STATE_READ_FLUSH: begin
-        slrd <= 1'b1; // Active low - Keep read strobe inactive.
         rx_eop <= 1'b0; // EOP indication can be reset now - Already traveling in the pipeline if it was active.
         if (~slrd3)
           // Reset first_read flag as slrd assertion progresses down pipeline
@@ -375,7 +389,6 @@ module gpif2_slave_fifo32
 
       // Some FX3 timing diagrams seem to imply address should be held stable after transaction
       STATE_WRITE_FLUSH: begin
-        slrd <= 1;
         slwr <= 1;
         pktend <= 1;
         gpif_data_out <= 32'b0;
@@ -388,6 +401,53 @@ module gpif2_slave_fifo32
 
         default: state <= STATE_IDLE;
         endcase
+    end
+
+    // Next-state equations for IOB-packed slrd, fifoadr, and per-bit tristate
+    // (gpif_d_t = ~sloe). Reading only the fabric shadows (*_int) ensures the
+    // pad flops have zero fabric feedback and pack directly into OLOGICE2.
+    reg slrd_next;
+    always @(*) begin
+      slrd_next = slrd_int;
+      if (gpif_enb) begin
+        case (state)
+          STATE_IDLE:        slrd_next = 1'b1;
+          STATE_THINK:       if (fx3_ready1 && read_ready_go) slrd_next = 1'b0;
+          STATE_READ_SINGLE: if (idle_cycles == 3'd0) slrd_next = 1'b1;
+                             else if ((idle_cycles == 3'd5) && fx3_ready1) slrd_next = 1'b0;
+          STATE_READ:        slrd_next = (~fx3_wmark1 | fifo_nearly_full);
+          STATE_READ_FLUSH:  slrd_next = 1'b1;
+          STATE_WRITE_FLUSH: slrd_next = 1'b1;
+          default:           slrd_next = slrd_int;
+        endcase
+      end
+    end
+
+    wire [1:0] fifoadr_next = (gpif_enb && ((state == STATE_IDLE) || ((state == STATE_WAIT) && !local_fifo_ready)))
+                              ? next_addr : fifoadr_int;
+
+    wire gpif_d_t_set = gpif_enb && (state == STATE_THINK) && fx3_ready1 && read_ready_go;
+    wire gpif_d_t_clr = gpif_enb && (
+                          (state == STATE_IDLE) ||
+                          ((state == STATE_READ_SINGLE) && (idle_cycles == 3'd5) && !fx3_ready1) ||
+                          ((state == STATE_READ_FLUSH) && !first_read && slrd3)
+                        );
+    assign gpif_d_t_next = gpif_d_t_set ? 1'b1 : (gpif_d_t_clr ? 1'b0 : gpif_d_t_int);
+
+    always @(posedge gpif_clk) begin
+      if (gpif_rst) begin
+        slrd         <= 1'b1;
+        slrd_int     <= 1'b1;
+        fifoadr      <= 2'b00;
+        fifoadr_int  <= 2'b00;
+        gpif_d_t_int <= 1'b0;
+      end else begin
+        slrd         <= slrd_next;
+        slrd_int     <= slrd_next;
+        fifoadr      <= fifoadr_next;
+        fifoadr_int  <= fifoadr_next;
+        gpif_d_t_int <= gpif_d_t_next;
+      end
     end
 
    // ///////////////////////////////////////////////////////////////////
@@ -412,50 +472,50 @@ module gpif2_slave_fifo32
    //always @(posedge gpif_clk) next_addr <= (fifoadr + 2'b1);
 
    // Sequence addresses 0->2->1->3->0......
-   always @(posedge gpif_clk) {next_addr[0],next_addr[1]} <= ({fifoadr[0],fifoadr[1]} + 2'b1);
+   always @(posedge gpif_clk) {next_addr[0],next_addr[1]} <= ({fifoadr_int[0],fifoadr_int[1]} + 2'b1);
 
     //Help the FPGA search to only look for addrs that the FPGA is ready for
     assign local_fifo_ready =
-        (ctrl_rx_tvalid && (fifoadr == ADDR_CTRL_RX)) ||
-        (ctrl_tx_fifo_has_space && (fifoadr == ADDR_CTRL_TX)) ||
-        (data_rx_tvalid && (fifoadr == ADDR_DATA_RX)) ||
-        (data_tx_fifo_has_space && (fifoadr == ADDR_DATA_TX));
+        (ctrl_rx_tvalid && (fifoadr_int == ADDR_CTRL_RX)) ||
+        (ctrl_tx_fifo_has_space && (fifoadr_int == ADDR_CTRL_TX)) ||
+        (data_rx_tvalid && (fifoadr_int == ADDR_DATA_RX)) ||
+        (data_tx_fifo_has_space && (fifoadr_int == ADDR_DATA_TX));
 
     // Local TX FIFO imminantly about to fill.
     always @(posedge gpif_clk) fifo_nearly_full <=
-        (ctrl_tx_fifo_nearly_full && (fifoadr == ADDR_CTRL_TX)) ||
-        (data_tx_fifo_nearly_full && (fifoadr == ADDR_DATA_TX));
+        (ctrl_tx_fifo_nearly_full && (fifoadr_int == ADDR_CTRL_TX)) ||
+        (data_tx_fifo_nearly_full && (fifoadr_int == ADDR_DATA_TX));
 
     // There is enough space in local FIFO to RX an entire CHDR packet (sized for channel type)
     always @(posedge gpif_clk) read_ready_go <=
-        (ctrl_tx_fifo_has_space && (fifoadr == ADDR_CTRL_TX)) ||
-        (data_tx_fifo_has_space && (fifoadr == ADDR_DATA_TX));
+        (ctrl_tx_fifo_has_space && (fifoadr_int == ADDR_CTRL_TX)) ||
+        (data_tx_fifo_has_space && (fifoadr_int == ADDR_DATA_TX));
 
     // The is data waiting to be sent to FX3 in local FIFO's
     always @(posedge gpif_clk) write_ready_go <=
-        (ctrl_rx_tvalid && (fifoadr == ADDR_CTRL_RX)) ||
-        (data_rx_tvalid && (fifoadr == ADDR_DATA_RX));
+        (ctrl_rx_tvalid && (fifoadr_int == ADDR_CTRL_RX)) ||
+        (data_rx_tvalid && (fifoadr_int == ADDR_DATA_RX));
 
     //fifo xfer enable
     wire data_rx_tready = (
                ((state == STATE_WRITE) && fx3_wmark1 && ~pad) || // Sustain burst
                ((state == STATE_THINK) && fx3_ready1)    // First beat
-               ) && (fifoadr == ADDR_DATA_RX) ;
+               ) && (fifoadr_int == ADDR_DATA_RX) ;
 
     wire ctrl_rx_tready = (
                ((state == STATE_WRITE) && fx3_wmark1) || // Sustain burst
                ((state == STATE_THINK) && fx3_ready1)    // First beat
-               ) && (fifoadr == ADDR_CTRL_RX) ;
+               ) && (fifoadr_int == ADDR_CTRL_RX) ;
 
     // Burst reads tap the read strobe pipeline at stage3, single beat reads at stage5.
     wire data_tx_tvalid = (
                (((state == STATE_READ) || (state == STATE_READ_FLUSH)) && ~slrd3) |
                ((state == STATE_READ_SINGLE) && ~slrd5)
-               ) && (fifoadr == ADDR_DATA_TX);
+               ) && (fifoadr_int == ADDR_DATA_TX);
     wire ctrl_tx_tvalid = (
                (((state == STATE_READ) || (state == STATE_READ_FLUSH)) && ~slrd3) |
                ((state == STATE_READ_SINGLE) && ~slrd5)
-               ) && (fifoadr == ADDR_CTRL_TX);
+               ) && (fifoadr_int == ADDR_CTRL_TX);
 
     // The position of RX TLAST is known well in advance for bursts by monitoring the watermark. However for
     // single beat reads it can only be deduced after a read that causes the ready flag to go inactive.
@@ -467,11 +527,11 @@ module gpif2_slave_fifo32
     wire [31:0] ctrl_rx_tdata, data_rx_tdata;
 
     // There will be a RX FIFO transaction this cycle
-    assign wr_fifo_xfer = (fifoadr == ADDR_CTRL_RX)? (ctrl_rx_tvalid && ctrl_rx_tready) : (data_rx_tvalid && data_rx_tready);
+    assign wr_fifo_xfer = (fifoadr_int == ADDR_CTRL_RX)? (ctrl_rx_tvalid && ctrl_rx_tready) : (data_rx_tvalid && data_rx_tready);
     // The RX FIFO transaction this cycle has TLAST set
-    assign wr_fifo_eop =  (fifoadr == ADDR_CTRL_RX)? ctrl_rx_tlast : data_rx_tlast;
+    assign wr_fifo_eop =  (fifoadr_int == ADDR_CTRL_RX)? ctrl_rx_tlast : data_rx_tlast;
     // Route data from addressed RX FIFO towards FX3
-    assign wr_fifo_data = (fifoadr == ADDR_CTRL_RX)? ctrl_rx_tdata : data_rx_tdata;
+    assign wr_fifo_data = (fifoadr_int == ADDR_CTRL_RX)? ctrl_rx_tdata : data_rx_tdata;
 
     wire ctrl_bus_error, tx_bus_error;
 
