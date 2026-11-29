@@ -30,3 +30,20 @@
 *.exe
 *.out
 *.app
+
+# Vivado build outputs, caches, and logs
+build/
+*.jou
+*.log
+*.str
+*.dmp
+.Xil/
+src/.Xil/
+src/libresdr_b210.cache/
+src/libresdr_b210.gen/
+src/libresdr_b210.hw/
+src/libresdr_b210.ip_user_files/
+src/libresdr_b210.runs/
+src/libresdr_b210.sim/
+src/*.backup.jou
+src/*.backup.log
