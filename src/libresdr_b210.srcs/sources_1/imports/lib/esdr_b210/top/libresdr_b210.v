@@ -1,5 +1,7 @@
 `default_nettype none
-module libresdr_b210 (
+module libresdr_b210 #(
+        parameter [22:0] PA_STAGGER_CYCLES = 23'd5_000_000 // 50 ms @ 100 MHz bus_clk
+) (
         // AD936x - SPI Interface:
         output wire             CAT_SPI_EN      ,  // Enable
         input  wire             CAT_SPI_DO      ,  // MISO
@@ -310,6 +312,7 @@ module libresdr_b210 (
     wire [31:0] tx_data0, tx_data1;
     wire        tx0_active, tx1_active;
     wire [7:0]  radio0_gpio, radio1_gpio;
+    wire        radio0_pa_arm, radio1_pa_arm;
 
     libresdr_b205_io u_libresdr_b210_io (
         .areset      (cat_io_arst_r),
@@ -357,7 +360,7 @@ module libresdr_b210 (
     wire        ctrl_tready, resp_tready, rx_tready, tx_tready;
 
     ///////////////////////////////////////////////////////////////////////
-    // Frontend ATR Assignments & TX PA Keepalive
+    // Frontend ATR Assignments & Streamer-Armed TX PA Enable
     ///////////////////////////////////////////////////////////////////////
     wire swap_atr_n_r;
     synchronizer synchronizer_swap_atr_n (
@@ -370,26 +373,59 @@ module libresdr_b210 (
         fe1_gpio <= swap_atr_n_r ? radio0_gpio : radio1_gpio;
     end
 
-    // PA keepalive fix:
+    // Register swap_atr_n-muxed PA arm signals in radio_clk before crossing
+    // into bus_clk via dedicated 1-bit 2-FF synchronizers (zero comb before CDC).
+    reg fe0_pa_arm_r = 1'b0;
+    reg fe1_pa_arm_r = 1'b0;
+    always @(posedge radio_clk) begin
+        if (radio_rst) begin
+            fe0_pa_arm_r <= 1'b0;
+            fe1_pa_arm_r <= 1'b0;
+        end else begin
+            fe0_pa_arm_r <= swap_atr_n_r ? radio1_pa_arm : radio0_pa_arm;
+            fe1_pa_arm_r <= swap_atr_n_r ? radio0_pa_arm : radio1_pa_arm;
+        end
+    end
+
+    wire pa_arm1_bus, pa_arm2_bus;
+    synchronizer #(.WIDTH(1), .STAGES(2), .INITIAL_VAL(1'b0)) synchronizer_pa_arm1 (
+        .clk(bus_clk), .rst(bus_rst), .in(fe0_pa_arm_r), .out(pa_arm1_bus)
+    );
+    synchronizer #(.WIDTH(1), .STAGES(2), .INITIAL_VAL(1'b0)) synchronizer_pa_arm2 (
+        .clk(bus_clk), .rst(bus_rst), .in(fe1_pa_arm_r), .out(pa_arm2_bus)
+    );
+
+    // Streamer-armed TX PA enable with 50 ms inrush stagger:
     // tx_enable1/tx_enable2 drive TPS22810DRVR slow load switches (U27/U24)
-    // feeding +5V to the ADL5544ARKZ-R7 PAs (110-700 ms turn-on ramp).
-    // Keep both PA supply rails continuously enabled after clocks lock
-    // (staggering CH2 by 50 ms at 100 MHz bus_clk to limit USB inrush),
-    // while preserving UHD ATR control of all SKY13351 RF switches and LEDs.
-    reg [22:0] pa_stagger_cnt;
-    reg        tx_enable1_r;
-    reg        tx_enable2_r;
+    // feeding +5V to the ADL5544ARKZ-R7 PAs. Keep both PAs OFF at boot, idle,
+    // and RX-only/calibration; assert each channel once when UHD arms ATR bit 7
+    // via get_tx_stream() and hold continuously HIGH across burst gaps and TDD
+    // RX slots until the TX streamer closes. Enforce a 50 ms stagger between PA
+    // turn-on events (CH1 priority if simultaneous; single-channel CH2 enables
+    // immediately without waiting), while preserving UHD ATR per-burst control
+    // of all SKY13351 RF switches and RF port LEDs.
+    reg [22:0] pa_stagger_cnt = 23'd0;
+    reg        tx_enable1_r   = 1'b0;
+    reg        tx_enable2_r   = 1'b0;
     always @(posedge bus_clk) begin
         if (bus_rst) begin
             pa_stagger_cnt <= 23'd0;
             tx_enable1_r   <= 1'b0;
             tx_enable2_r   <= 1'b0;
         end else begin
-            tx_enable1_r <= 1'b1;
-            if (pa_stagger_cnt < 23'd5_000_000) begin
-                pa_stagger_cnt <= pa_stagger_cnt + 23'd1;
-            end else begin
-                tx_enable2_r <= 1'b1;
+            if (!pa_arm1_bus)
+                tx_enable1_r <= 1'b0;
+            if (!pa_arm2_bus)
+                tx_enable2_r <= 1'b0;
+
+            if (pa_stagger_cnt != 23'd0) begin
+                pa_stagger_cnt <= pa_stagger_cnt - 23'd1;
+            end else if (pa_arm1_bus && !tx_enable1_r) begin
+                tx_enable1_r   <= 1'b1;
+                pa_stagger_cnt <= (PA_STAGGER_CYCLES > 23'd0) ? (PA_STAGGER_CYCLES - 23'd1) : 23'd0;
+            end else if (pa_arm2_bus && !tx_enable2_r) begin
+                tx_enable2_r   <= 1'b1;
+                pa_stagger_cnt <= (PA_STAGGER_CYCLES > 23'd0) ? (PA_STAGGER_CYCLES - 23'd1) : 23'd0;
             end
         end
     end
@@ -428,6 +464,7 @@ module libresdr_b210 (
         .tx0(tx_data0), .tx1(tx_data1),
         .tx0_active(tx0_active), .tx1_active(tx1_active),
         .fe0_gpio_out(radio0_gpio), .fe1_gpio_out(radio1_gpio),
+        .fe0_pa_arm(radio0_pa_arm), .fe1_pa_arm(radio1_pa_arm),
         .fp_gpio_in(fp_gpio_in), .fp_gpio_out(fp_gpio_out), .fp_gpio_ddr(fp_gpio_ddr),
         .rxd(1'b1), .txd(),
 

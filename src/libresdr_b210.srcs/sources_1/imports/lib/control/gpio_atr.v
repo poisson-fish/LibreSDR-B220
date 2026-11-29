@@ -11,7 +11,8 @@ module gpio_atr #(
   parameter WIDTH         = 32,
   parameter FAB_CTRL_EN   = 0,
   parameter DEFAULT_DDR   = 0,
-  parameter DEFAULT_IDLE  = 0
+  parameter DEFAULT_IDLE  = 0,
+  parameter PA_ARM_BIT    = 7
 ) (
   input clk, input reset,                                       //Clock and reset
   input set_stb, input [7:0] set_addr, input [31:0] set_data,   //Settings control interface
@@ -20,7 +21,8 @@ module gpio_atr #(
   output reg [WIDTH-1:0]  gpio_out,                             //GPIO output state
   output reg [WIDTH-1:0]  gpio_ddr,                             //GPIO direction (0=input, 1=output)
   input      [WIDTH-1:0]  gpio_out_fab,                         //GPIO driver bus from fabric
-  output reg [WIDTH-1:0]  gpio_sw_rb                            //Readback value for software
+  output reg [WIDTH-1:0]  gpio_sw_rb,                           //Readback value for software
+  output wire             pa_arm                                //Streamer-armed TX PA enable (bit PA_ARM_BIT)
 );
   genvar i;
 
@@ -93,6 +95,24 @@ module gpio_atr #(
   generate for (i=0; i<WIDTH; i=i+1) begin: gpio_rb_gen
     always @(posedge clk)
       gpio_sw_rb[i] <= gpio_ddr[i] ? gpio_out[i] : igpio[i];
+  end endgenerate
+
+  //Streamer-armed TX PA enable (registered, glitch-free in clk domain):
+  //UHD sets in_tx[7] / in_fdx[7] high for the full lifetime of a TX streamer
+  //and clears both when the streamer closes. Honoring atr_disable[7] -> in_idle[7]
+  //preserves the manual GPIO override escape hatch via UHD set_gpio_attr().
+  generate if (WIDTH > PA_ARM_BIT) begin: pa_arm_gen
+    reg pa_arm_r = 1'b0;
+    always @(posedge clk) begin
+      if (reset)
+        pa_arm_r <= 1'b0;
+      else
+        pa_arm_r <= atr_disable[PA_ARM_BIT] ? in_idle[PA_ARM_BIT]
+                                            : (in_tx[PA_ARM_BIT] | in_fdx[PA_ARM_BIT] | in_idle[PA_ARM_BIT]);
+    end
+    assign pa_arm = pa_arm_r;
+  end else begin: pa_arm_unused
+    assign pa_arm = 1'b0;
   end endgenerate
 
 endmodule // gpio_atr

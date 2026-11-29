@@ -24,6 +24,7 @@ module radio_legacy
    input [31:0] rx, output reg [31:0] tx,
    output reg tx_active,
    input [31:0] fe_gpio_in, output [31:0] fe_gpio_out, output [31:0] fe_gpio_ddr,
+   output fe_pa_arm,
    input [9:0] fp_gpio_in, output [9:0] fp_gpio_out, output [9:0] fp_gpio_ddr,
    input pps, input time_sync,
    input bus_clk, input bus_rst,
@@ -280,7 +281,8 @@ endgenerate
       .set_stb(set_stb),.set_addr(set_addr),.set_data(set_data),
       .rx(run_rx), .tx(run_tx),
       .gpio_in(fe_gpio_in), .gpio_out(fe_gpio_out), .gpio_ddr(fe_gpio_ddr),
-      .gpio_out_fab(32'h00000000 /* no fabric control */), .gpio_sw_rb() );
+      .gpio_out_fab(32'h00000000 /* no fabric control */), .gpio_sw_rb(),
+      .pa_arm(fe_pa_arm) );
 
    generate
       if (FP_GPIO != 0) begin: add_fp_gpio
@@ -289,7 +291,8 @@ endgenerate
             .set_stb(set_stb),.set_addr(set_addr),.set_data(set_data),
             .rx(run_rx), .tx(run_tx),
             .gpio_in(fp_gpio_in), .gpio_out(fp_gpio_out), .gpio_ddr(fp_gpio_ddr), 
-            .gpio_out_fab(10'h000 /* no fabric control */), .gpio_sw_rb(fp_gpio_readback));
+            .gpio_out_fab(10'h000 /* no fabric control */), .gpio_sw_rb(fp_gpio_readback),
+            .pa_arm());
       end
    endgenerate
 
