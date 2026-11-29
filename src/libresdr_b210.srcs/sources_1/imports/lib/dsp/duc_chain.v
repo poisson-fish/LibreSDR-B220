@@ -85,7 +85,7 @@ module duc_chain
        phase <= phase + phase_inc;
 
    wire        signed [17:0] da, db;
-   wire        signed [35:0] prod_i, prod_q;
+   wire        signed [36:0] prod_i, prod_q;
 
    wire [17:0] i_interp, q_interp;
 
@@ -185,27 +185,28 @@ module duc_chain
 		  .strobe_in(strobe_cic),.strobe_out(1'd1),
 		  .signal_in(hb2_q),.signal_out(q_interp));
 
-   localparam  cwidth = WIDTH;  // was 18
+   localparam  cwidth = WIDTH + 1;  // +1 bit headroom to prevent CORDIC wrap on rotation
    localparam  zwidth = 24;  // was 16
 
    wire [cwidth-1:0] da_c, db_c;
    //
-   // Note. No head room has been added to the CORDIC to accomodate gain in excess of the input signals dynamic range.
-   // The CORDIC has algorithmic gain of 1.647, implementation gain of 0.5 and potential gain associated with rotation of 1.414.
-   // Thus the CORDIC will overflow when rotating and an input CW with (clipped) effective amplitude of 1.22 is applied.
+   // Add 1 bit of MSB headroom (matching ddc_chain) so CORDIC algorithmic gain (1.647 * 0.5 = 0.8235)
+   // combined with 45-degree rotation growth (sqrt(2) = 1.4142, total 1.1646x) never wraps inside
+   // cordic_z24. The extra integer bit is carried through the 19x18 DSP48E1 multiplier (preserving
+   // exact LSB alignment and nominal stock-UHD unity gain) and saturated cleanly in clip_i/clip_q.
    //
    cordic_z24 #(.bitwidth(cwidth))
      cordic(.clock(clk), .reset(rst), .enable(run),
-	    .xi({i_interp,{(cwidth-18){1'b0}}}),.yi({q_interp,{(cwidth-18){1'b0}}}),
+	    .xi({i_interp[17], i_interp, {(WIDTH-18){1'b0}}}),.yi({q_interp[17], q_interp, {(WIDTH-18){1'b0}}}),
 	    .zi(phase[31:32-zwidth]),
 	    .xo(da_c),.yo(db_c),.zo() );
 
    MULT_MACRO #(.DEVICE(DEVICE),  // Target Device: "VIRTEX5", "VIRTEX6", "SPARTAN6","7SERIES"
 		.LATENCY(1),         // Desired clock cycle latency, 0-4
-		.WIDTH_A(18),        // Multiplier A-input bus width, 1-25
+		.WIDTH_A(19),        // Multiplier A-input bus width, 1-25
 		.WIDTH_B(18))        // Multiplier B-input bus width, 1-18
    mult_i (.P(prod_i),             // Multiplier output bus, width determined by WIDTH_P parameter
-	   .A(da_c[cwidth-1:cwidth-18]),// Multiplier input A bus, width determined by WIDTH_A parameter
+	   .A(da_c[cwidth-1:cwidth-19]),// Multiplier input A bus, width determined by WIDTH_A parameter
 	   .B(scale_factor),       // Multiplier input B bus, width determined by WIDTH_B parameter
 	   .CE(1'b1),              // 1-bit active high input clock enable
 	   .CLK(clk),              // 1-bit positive edge clock input
@@ -213,10 +214,10 @@ module duc_chain
 
    MULT_MACRO #(.DEVICE(DEVICE),  // Target Device: "VIRTEX5", "VIRTEX6", "SPARTAN6","7SERIES"
 		.LATENCY(1),         // Desired clock cycle latency, 0-4
-		.WIDTH_A(18),        // Multiplier A-input bus width, 1-25
+		.WIDTH_A(19),        // Multiplier A-input bus width, 1-25
 		.WIDTH_B(18))        // Multiplier B-input bus width, 1-18
    mult_q (.P(prod_q),             // Multiplier output bus, width determined by WIDTH_P parameter
-	   .A(db_c[cwidth-1:cwidth-18]),// Multiplier input A bus, width determined by WIDTH_A parameter
+	   .A(db_c[cwidth-1:cwidth-19]),// Multiplier input A bus, width determined by WIDTH_A parameter
 	   .B(scale_factor),       // Multiplier input B bus, width determined by WIDTH_B parameter
 	   .CE(1'b1),              // 1-bit active high input clock enable
 	   .CLK(clk),              // 1-bit positive edge clock input
@@ -227,10 +228,10 @@ module duc_chain
 
    // Cordic rotation coupled with a saturated input signal can cause overflow
    // so we clip here rather than allow a wrap.
-   clip_reg #(.bits_in(36), .bits_out(33), .STROBED(1)) clip_i
-     (.clk(clk), .in(prod_i[35:0]), .strobe_in(1'b1), .out(i_clip), .strobe_out());
-   clip_reg #(.bits_in(36), .bits_out(33), .STROBED(1)) clip_q
-     (.clk(clk), .in(prod_q[35:0]), .strobe_in(1'b1), .out(q_clip), .strobe_out());
+   clip_reg #(.bits_in(37), .bits_out(33), .STROBED(1)) clip_i
+     (.clk(clk), .in(prod_i[36:0]), .strobe_in(1'b1), .out(i_clip), .strobe_out());
+   clip_reg #(.bits_in(37), .bits_out(33), .STROBED(1)) clip_q
+     (.clk(clk), .in(prod_q[36:0]), .strobe_in(1'b1), .out(q_clip), .strobe_out());
 
    assign tx_fe_i = i_clip[32:33-WIDTH];
    assign tx_fe_q = q_clip[32:33-WIDTH];
